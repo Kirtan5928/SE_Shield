@@ -61,7 +61,12 @@ spam = pd.DataFrame({
     'label': spam_raw['label'].astype(int)
 })
 spam = spam.dropna(subset=['text']).reset_index(drop=True)
-print(f"   Loaded : {len(spam):,} rows | {spam['label'].value_counts().to_dict()}")
+print(f"   Loaded : {len(spam):,} rows | original labels {spam['label'].value_counts().to_dict()}")
+# Spam is unwanted bulk mail, not social engineering: it does not impersonate
+# anyone or try to manipulate the reader into an action. Treat it as benign so
+# the classifier learns to separate manipulation from ordinary marketing.
+spam['label'] = 0
+print(f"   Relabelled all spam as benign (0) — spam is not social engineering")
 
 # Synthetic
 print("\n[4/4] Synthetic...")
@@ -140,31 +145,16 @@ print(f"After  : Legit={( df['label']==0).sum():,}  "
       f"Total={len(df):,}")
 
 # ═══════════════════════════════════════════════════════════════════════════════
-# STEP 5 — SAVE + SPLIT
+# STEP 5 — SAVE
 # ═══════════════════════════════════════════════════════════════════════════════
 print("\n" + "=" * 60)
-print("STEP 5 — SAVING + TRAIN/TEST SPLIT")
+print("STEP 5 — SAVING")
 print("=" * 60)
 
 df.to_csv(os.path.join(PROCESSED_DIR, 'merged_dataset.csv'), index=False)
 print("Saved → data/processed/merged_dataset.csv")
 
-X = df['text']
-y = df['label']
-
-X_train, X_test, y_train, y_test = train_test_split(
-    X, y,
-    test_size    = 0.2,
-    random_state = RANDOM_STATE,
-    stratify     = y
-)
-
-print(f"Train : {len(X_train):,} | Attack: {y_train.sum():,} | Legit: {(y_train==0).sum():,}")
-print(f"Test  : {len(X_test):,}  | Attack: {y_test.sum():,}  | Legit: {(y_test==0).sum():,}")
-
-joblib.dump(X_train, os.path.join(SPLITS_DIR, 'X_train.pkl'))
-joblib.dump(X_test,  os.path.join(SPLITS_DIR, 'X_test.pkl'))
-joblib.dump(y_train, os.path.join(SPLITS_DIR, 'y_train.pkl'))
-joblib.dump(y_test,  os.path.join(SPLITS_DIR, 'y_test.pkl'))
-print("Saved → data/splits/")
-print("\nPreprocessing complete. Ready for adversarial prep.")
+# The train/test split is made in 03_adversarial_prep.py, after normalisation
+# and before augmentation, so obfuscated copies cannot leak into the test set.
+print("\nPreprocessing complete.")
+print("Next → src/02_5_merge_hard_negatives.py (optional), then src/03_adversarial_prep.py")

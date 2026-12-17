@@ -1,58 +1,62 @@
+"""
+02_5_merge_hard_negatives.py
+============================
+Optional step: add hard negatives (benign messages that look like attacks,
+e.g. genuine password-reset notices) to the merged dataset.
+
+Input   data/processed/merged_dataset.csv          (from 02_preprocess.py)
+        data_generation/phishing_dataset.csv       (hard negatives, optional)
+Output  data/processed/merged_dataset_v2.csv       (read by 03_adversarial_prep.py)
+
+This step runs BEFORE 03, so hard negatives go through the same
+normalise -> split -> augment-train-only process as every other message.
+If the hard-negatives file is missing, the merged dataset is copied through
+unchanged and 03 still works.
+"""
+
 import os
+
 import pandas as pd
 
-# ── Paths ─────────────────────────────────────────────────────────────────────
-BASE_DIR       = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PROCESSED_DIR  = os.path.join(BASE_DIR, 'data', 'processed')
-DATA_GEN_DIR   = os.path.join(BASE_DIR, 'data_generation')
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PROCESSED_DIR = os.path.join(BASE_DIR, "data", "processed")
+DATA_GEN_DIR = os.path.join(BASE_DIR, "data_generation")
 
-print("=" * 60)
-print("STEP 02.5 — MERGING HARD NEGATIVES INTO DATASET")
-print("=" * 60)
+INPUT_PATH = os.path.join(PROCESSED_DIR, "merged_dataset.csv")
+HARD_NEG_PATH = os.path.join(DATA_GEN_DIR, "phishing_dataset.csv")
+OUTPUT_PATH = os.path.join(PROCESSED_DIR, "merged_dataset_v2.csv")
 
-# ── Load datasets ──────────────────────────────────────────────────────────────
-original_path = os.path.join(PROCESSED_DIR, 'merged_dataset_adv.csv')
-hard_neg_path = os.path.join(DATA_GEN_DIR, 'phishing_dataset.csv')
 
-print(f"Loading original dataset...")
-original = pd.read_csv(original_path)
+def main() -> None:
+    print("=" * 60)
+    print("STEP 02.5 — MERGING HARD NEGATIVES INTO DATASET")
+    print("=" * 60)
 
-print(f"Loading hard negatives dataset...")
-hard_neg = pd.read_csv(hard_neg_path)
+    if not os.path.exists(INPUT_PATH):
+        raise FileNotFoundError(f"{INPUT_PATH} not found. Run src/02_preprocess.py first.")
 
-print(f"\nOriginal dataset : {original.shape}")
-print(f"Hard negatives   : {hard_neg.shape}")
+    original = pd.read_csv(INPUT_PATH)
+    assert {"text", "label"} <= set(original.columns), "merged_dataset.csv needs text and label"
+    print(f"Merged dataset : {len(original):,} rows")
 
-# ── Basic validation ───────────────────────────────────────────────────────────
-assert 'text' in original.columns and 'label' in original.columns, \
-    "Original dataset must have 'text' and 'label' columns"
+    if os.path.exists(HARD_NEG_PATH):
+        hard_neg = pd.read_csv(HARD_NEG_PATH)
+        assert {"text", "label"} <= set(hard_neg.columns), "hard negatives need text and label"
+        print(f"Hard negatives : {len(hard_neg):,} rows")
+        df_new = pd.concat([original, hard_neg[["text", "label"]]], ignore_index=True)
+    else:
+        print(f"Hard negatives file not found ({HARD_NEG_PATH}) — copying dataset through.")
+        df_new = original
 
-assert 'text' in hard_neg.columns and 'label' in hard_neg.columns, \
-    "Hard negative dataset must have 'text' and 'label' columns"
+    df_new = df_new.sample(frac=1, random_state=42).reset_index(drop=True)
+    print(f"\nTotal rows   : {len(df_new):,}")
+    print(df_new["label"].value_counts().to_string())
+    print(f"Attack ratio : {df_new['label'].mean() * 100:.2f}%")
 
-# ── Merge datasets ─────────────────────────────────────────────────────────────
-print("\nMerging datasets...")
-df_new = pd.concat([original, hard_neg], ignore_index=True)
+    df_new.to_csv(OUTPUT_PATH, index=False)
+    print(f"\nSaved → {OUTPUT_PATH}")
+    print("Next → src/03_adversarial_prep.py")
 
-# ── Shuffle ────────────────────────────────────────────────────────────────────
-df_new = df_new.sample(frac=1, random_state=42).reset_index(drop=True)
 
-# ── Stats ──────────────────────────────────────────────────────────────────────
-print("\nFinal dataset stats:")
-print(f"Total rows : {len(df_new):,}")
-print(df_new['label'].value_counts())
-
-attack_ratio = df_new['label'].mean() * 100
-print(f"Attack ratio : {attack_ratio:.2f}%")
-
-# ── Save ───────────────────────────────────────────────────────────────────────
-output_path = os.path.join(PROCESSED_DIR, 'merged_dataset_v2.csv')
-df_new.to_csv(output_path, index=False)
-
-print(f"\nSaved → {output_path}")
-
-# ── Sample check ───────────────────────────────────────────────────────────────
-print("\nSample rows:")
-print(df_new.head(5))
-
-print("\nSTEP 02.5 COMPLETE — Ready for adversarial preprocessing")
+if __name__ == "__main__":
+    main()

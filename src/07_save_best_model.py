@@ -19,8 +19,14 @@ print("=" * 65)
 print("STEP 1 — LOADING EVALUATION SUMMARY")
 print("=" * 65)
 
-summary = joblib.load(os.path.join(MODELS_DIR, 'evaluation_summary.pkl'))
+# Written by 06_evaluate.py
+summary = joblib.load(os.path.join(MODELS_DIR, 'svm_evaluation_summary.pkl'))
 y_test  = summary['y_test']
+
+# SVM is the gate: messages it calls benign bypass the LR scorer.
+svm_pred_arr = np.asarray(summary['svm_pred'])
+summary['n_bypassed']     = int((svm_pred_arr == 0).sum())
+summary['n_routed_to_lr'] = int((svm_pred_arr == 1).sum())
 
 print(f"Loaded evaluation summary")
 print(f"Threshold used    : {summary['threshold']}")
@@ -35,15 +41,15 @@ print("STEP 2 — SELECT BEST SVM MODEL (Stage 1A)")
 print("=" * 65)
 
 svm_candidates = {
-    'svm_paper10_baseline' : 'LinearSVC default     — F1=98.85% AUC=99.91%',
-    'svm_enron2'           : 'LinearSVC C=1 tuned   — F1=98.85% AUC=99.91%',
-    'svm_enron1'           : 'LinearSVC C=1 tuned   — F1=98.85% AUC=99.91%',
+    'svm_paper10_baseline' : 'LinearSVC, default settings',
+    'svm_enron2'           : 'LinearSVC, tuned with grid search',
+    'svm_enron1'           : 'LinearSVC, tuned with grid search',
 }
 
-print("\nAll SVM models tied on F1 and AUC.")
+print("\nCompare candidates in the output of 05_train_models.py.")
 print("Selection criterion: fastest inference + simplest model")
 print("→ Winner: svm_paper10_baseline (default LinearSVC)")
-print("  Justification: identical performance, no tuning overhead,")
+print("  Justification: performance matched the tuned variants, no tuning overhead,")
 print("  fastest to retrain on new data, most interpretable config")
 
 best_svm_name  = 'svm_paper10_baseline'
@@ -60,23 +66,20 @@ print("STEP 3 — SELECT BEST LR MODEL (Stage 1B)")
 print("=" * 65)
 
 lr_candidates = {
-    'lr_baseline' : {'f1': 0.9841, 'auc': 0.9987, 'C': 1.0,
-                     'note': 'no tuning'},
-    'lr_enron2'   : {'f1': 0.9884, 'auc': 0.9992, 'C': 10,
-                     'note': 'GridSearch, accuracy scoring'},
-    'lr_enron3'   : {'f1': 0.9884, 'auc': 0.9992, 'C': 10,
-                     'note': 'GridSearch, f1_macro scoring'},
+    'lr_baseline' : {'note': 'no tuning'},
+    'lr_enron2'   : {'note': 'GridSearch, accuracy scoring'},
+    'lr_enron3'   : {'note': 'GridSearch, f1_macro scoring'},
 }
 
 print("\nLR candidates:")
 for name, m in lr_candidates.items():
-    print(f"  {name:<15} F1={m['f1']*100:.2f}%  AUC={m['auc']*100:.2f}%  "
-          f"C={m['C']}  ({m['note']})")
+    print(f"  {name:<15} ({m['note']})")
 
 print("\nPrimary criterion   : F1-score (macro)")
 print("Secondary criterion : ROC-AUC")
-print("→ Enron 2 and Enron 3 tie on both metrics.")
-print("Selection: lr_enron2 (C=10, accuracy-tuned)")
+print("→ Enron 2 and Enron 3 tied on both metrics in the original run;")
+print("  re-check the 05_lr_comparison.py output after retraining.")
+print("Selection: lr_enron2 (accuracy-tuned)")
 print("  Justification: accuracy scoring matches Stage 1A objective")
 print("  (filter speed). F1-macro scoring in Enron 3 is more")
 print("  suitable for imbalanced scenarios — note as future swap.")
@@ -138,43 +141,48 @@ print("\n" + "=" * 65)
 print("STEP 5 — PERFORMANCE METADATA")
 print("=" * 65)
 
+from sklearn.metrics import accuracy_score
+
+X_train_tfidf = joblib.load(os.path.join(SPLITS_DIR, 'X_train_tfidf.pkl'))
+X_test_tfidf  = joblib.load(os.path.join(SPLITS_DIR, 'X_test_tfidf.pkl')).tocsr()
+lr_pred = best_lr_model.predict(X_test_tfidf)
+lr_prob = best_lr_model.predict_proba(X_test_tfidf)[:, 1]
+n_test  = int(len(y_test))
+svm_m   = summary['metrics']
+
 metadata = {
     'dataset' : {
-        'train_rows'  : 112217,
-        'test_rows'   : 28055,
-        'features'    : 10000,
-        'sources'     : ['enron', 'phishing', 'spam_email', 'synthetic'],
-        'adversarial' : True,
+        'train_rows'  : int(X_train_tfidf.shape[0]),
+        'test_rows'   : n_test,
+        'features'    : int(X_train_tfidf.shape[1]),
+        'sources'     : ['enron', 'phishing', 'spam_email (relabelled benign)', 'synthetic'],
+        'adversarial' : 'obfuscated copies of training attacks only (split before augmentation)',
     },
     'svm_performance' : {
         'model'     : best_svm_name,
-        'accuracy'  : 98.95,
-        'f1_macro'  : 98.85,
-        'roc_auc'   : 99.91,
-        'infer_ms'  : 0.0007,
-        'stage1_ok' : True,
+        'accuracy'  : round(float(svm_m['accuracy']) * 100, 2),
+        'f1_macro'  : round(float(svm_m['f1_score']) * 100, 2),
+        'roc_auc'   : round(float(svm_m['roc_auc']) * 100, 2),
+        'infer_ms'  : round(float(svm_m['infer_ms']), 4),
     },
     'lr_performance' : {
         'model'    : best_lr_name,
-        'accuracy' : 98.93,
-        'f1_macro' : 98.84,
-        'roc_auc'  : 99.92,
-        'infer_ms' : 0.0005,
-        'best_C'   : 10,
+        'accuracy' : round(float(accuracy_score(y_test, lr_pred)) * 100, 2),
+        'f1_macro' : round(float(f1_score(y_test, lr_pred, average='macro')) * 100, 2),
+        'roc_auc'  : round(float(roc_auc_score(y_test, lr_prob)) * 100, 2),
+        'best_C'   : getattr(best_lr_model, 'C', None),
     },
     'hybrid_performance' : {
         'threshold'          : 0.5,
         'messages_bypassed'  : int(summary['n_bypassed']),
         'messages_to_lr'     : int(summary['n_routed_to_lr']),
-        'bypass_pct'         : round(
-            summary['n_bypassed'] / 28055 * 100, 2),
+        'bypass_pct'         : round(summary['n_bypassed'] / n_test * 100, 2),
     },
     'design_decisions' : {
         'svm_role'    : 'binary triage — eliminate obvious benign',
         'lr_role'     : 'probabilistic scorer — generate risk score',
         'why_not_svm_only'   : 'SVM has no native probability output',
         'why_not_lr_only'    : 'LR runs on all messages — slower',
-        'hybrid_advantage'   : 'SVM filters ~X% traffic, LR only runs on flagged',
     },
 }
 

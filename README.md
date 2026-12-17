@@ -279,26 +279,68 @@ Layer 3 currently evaluates the following categories:
 
 # Evaluation Results
 
-The integrated system was evaluated on **5,000 samples**:
+> **Status: being re-measured.** An earlier version of the data pipeline created
+> obfuscated copies of attack messages *before* splitting into train and test, so
+> some test messages had near-identical copies in the training set. That made the
+> previous scores (0.9969 recall, 0.9950 F1, 0.9936 accuracy) optimistic. The
+> pipeline is now fixed (see below); the tables will be filled in from
+> `results/holdout_eval.json` and `results/layer3_eval_test.json` after retraining.
 
-| Metric        |     Result |
-| ------------- | ---------: |
-| Attack Recall | **0.9969** |
-| Precision     | **0.9932** |
-| F1 Score      | **0.9950** |
-| Accuracy      | **0.9936** |
-| Latency — p50 | **143 ms** |
-| Latency — p95 | **307 ms** |
+## How the evaluation works now
 
-Dataset composition:
+* **Split before augmentation.** `src/03_adversarial_prep.py` normalises and
+  de-duplicates messages, removes texts that appear with both labels, splits
+  80/20 (stratified), and only then creates obfuscated copies of **training**
+  attacks. The script stops with an error if any clean test text appears in the
+  training data, and writes the counts to `data/splits/split_report.json`.
+* **Two held-out test sets.**
+  * `test.csv`: clean held-out messages, never augmented.
+  * `test_adv.csv`: obfuscated copies of held-out attacks plus held-out benign
+    messages, to measure robustness to disguised spellings such as "p@ssw0rd".
+* **Spam is benign.** Bulk marketing spam is unwanted but is not social
+  engineering, so `src/02_preprocess.py` labels it benign. The detector learns to
+  separate manipulation from ordinary marketing.
+* **The full pipeline is evaluated on the same held-out split.**
+  `layer3_slm/src/evaluate_nli.py` reads `data/splits/test.csv` first, so Layer 2
+  and Layer 3 are scored on messages neither layer was trained on.
 
-```text
-Total Samples : 5,000
-Attack        : 3,222
-Benign        : 1,778
+## Layer 2 (TF-IDF + SVM gate, LR risk scorer)
+
+| Test set | Accuracy | Precision | Recall | F1 | ROC-AUC |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Clean held-out | pending | pending | pending | pending | pending |
+| Obfuscated held-out (as-is) | pending | pending | pending | pending | pending |
+| Obfuscated held-out (after Layer 1) | pending | pending | pending | pending | pending |
+
+## Full pipeline (Layers 1–3)
+
+| Metric | Result |
+| --- | ---: |
+| Attack recall | pending |
+| Precision | pending |
+| F1 | pending |
+| Latency p50 / p95 | pending |
+
+## Reproducing the results
+
+Place the four raw datasets in `data/raw/` (`enron.csv`, `phishing.csv`,
+`spam_email.csv`, `synthetic.csv`), then from the project root:
+
+```bash
+python src/02_preprocess.py
+python src/02_5_merge_hard_negatives.py      # optional hard negatives
+python src/03_adversarial_prep.py            # split first, then augment train only
+python src/04_feature_extraction.py
+python src/05_train_models.py
+python src/05_lr_comparison.py
+python src/06_evaluate.py
+python src/07_save_best_model.py
+python src/08_evaluate_holdout.py            # -> results/holdout_eval.json
+
+# Full pipeline on the same held-out split (Layer 2 gating + Layer 3 NLI)
+python layer3_slm/src/evaluate_nli.py --split test --n 5000 --use-layer2 --no-force-nli \
+    --output results/layer3_eval_test.json
 ```
-
-The results demonstrate that the integrated architecture can achieve high detection performance while maintaining relatively low inference latency.
 
 ---
 
@@ -802,6 +844,17 @@ The browser extension communicates with the local SE Shield backend rather than 
 ---
 
 # Testing
+
+## Unit Tests (no models needed)
+
+Covers Layer 1 normalisation, obfuscation, and the leak-free split:
+
+```bash
+pip install pytest
+python -m pytest
+```
+
+These run automatically on every push via GitHub Actions.
 
 ## End-to-End Tests
 
