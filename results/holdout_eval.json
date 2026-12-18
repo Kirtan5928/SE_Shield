@@ -1,0 +1,86 @@
+{
+  "test_clean": {
+    "n": 10925,
+    "attack": 958,
+    "benign": 9967,
+    "svm_gate": {
+      "accuracy": 0.9945,
+      "precision_attack": 0.9687,
+      "recall_attack": 0.9687,
+      "f1_attack": 0.9687,
+      "confusion": {
+        "TP": 928,
+        "FP": 30,
+        "FN": 30,
+        "TN": 9937
+      }
+    },
+    "lr_risk_scorer": {
+      "roc_auc": 0.998
+    },
+    "svm_latency_ms": {
+      "p50": 2.36,
+      "p95": 5.047
+    }
+  },
+  "test_adv_raw": {
+    "n": 10925,
+    "attack": 958,
+    "benign": 9967,
+    "svm_gate": {
+      "accuracy": 0.9942,
+      "precision_attack": 0.9686,
+      "recall_attack": 0.9656,
+      "f1_attack": 0.9671,
+      "confusion": {
+        "TP": 925,
+        "FP": 30,
+        "FN": 33,
+        "TN": 9937
+      }
+    },
+    "lr_risk_scorer": {
+      "roc_auc": 0.9986
+    },
+    "svm_latency_ms": {
+      "p50": 2.198,
+      "p95": 2.656
+    }
+  },
+  "test_adv_normalised": {
+    "n": 10925,
+    "attack": 958,
+    "benign": 9967,
+    "svm_gate": {
+      "accuracy": 0.9946,
+      "precision_attack": 0.9687,
+      "recall_attack": 0.9697,
+      "f1_attack": 0.9692,
+      "confusion": {
+        "TP": 929,
+        "FP": 30,
+        "FN": 29,
+        "TN": 9937
+      }
+    },
+    "lr_risk_scorer": {
+      "roc_auc": 0.9982
+    },
+    "svm_latency_ms": {
+      "p50": 2.19,
+      "p95": 2.638
+    }
+  },
+  "split_report": {
+    "rows_in": 54880,
+    "conflicting_texts_removed": 0,
+    "duplicates_removed": 255,
+    "rows_after_cleaning": 54625,
+    "train_rows": 43700,
+    "train_rows_after_augmentation": 47533,
+    "test_rows": 10925,
+    "test_adv_rows": 10925,
+    "test_texts_also_in_train": 0,
+    "test_adv_texts_also_in_train": 0
+  }
+}
