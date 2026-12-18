@@ -279,12 +279,11 @@ Layer 3 currently evaluates the following categories:
 
 # Evaluation Results
 
-> **Status: being re-measured.** An earlier version of the data pipeline created
-> obfuscated copies of attack messages *before* splitting into train and test, so
-> some test messages had near-identical copies in the training set. That made the
-> previous scores (0.9969 recall, 0.9950 F1, 0.9936 accuracy) optimistic. The
-> pipeline is now fixed (see below); the tables will be filled in from
-> `results/holdout_eval.json` and `results/layer3_eval_test.json` after retraining.
+> **Re-measured after fixing a data leak.** An earlier version created obfuscated
+> copies of attacks *before* the train/test split and counted spam as an attack,
+> which made the old scores (0.9969 recall, 0.9950 F1) optimistic. The numbers
+> below come from the fixed pipeline: split first, augment training data only,
+> spam labelled benign, and 0 test messages found in the training data.
 
 ## How the evaluation works now
 
@@ -306,11 +305,19 @@ Layer 3 currently evaluates the following categories:
 
 ## Layer 2 (TF-IDF + SVM gate, LR risk scorer)
 
+Held-out test: 10,925 messages (958 attacks, 9,967 benign) never used in training.
+Precision, recall and F1 are for the attack class; ROC-AUC is from the LR risk scorer.
+
 | Test set | Accuracy | Precision | Recall | F1 | ROC-AUC |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Clean held-out | pending | pending | pending | pending | pending |
-| Obfuscated held-out (as-is) | pending | pending | pending | pending | pending |
-| Obfuscated held-out (after Layer 1) | pending | pending | pending | pending | pending |
+| Clean held-out | 99.45% | 96.87% | 96.87% | 96.87% | 0.998 |
+| Obfuscated held-out (as-is) | 99.42% | 96.86% | 96.56% | 96.71% | 0.999 |
+| Obfuscated held-out (after Layer 1) | 99.46% | 96.87% | 96.97% | 96.92% | 0.998 |
+
+On the clean test the SVM gate raised 30 false alarms on 9,967 benign messages
+(0.30%) and missed 30 of 958 attacks (3.13%). Obfuscating the attacks
+(l33t characters, glued words) cost 0.3 recall points, and Layer 1
+normalisation recovered it. Full numbers: `results/holdout_eval.json`.
 
 ## Full pipeline (Layers 1–3)
 
