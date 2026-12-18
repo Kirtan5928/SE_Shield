@@ -155,7 +155,7 @@ metadata = {
         'train_rows'  : int(X_train_tfidf.shape[0]),
         'test_rows'   : n_test,
         'features'    : int(X_train_tfidf.shape[1]),
-        'sources'     : ['enron', 'phishing', 'spam_email (relabelled benign)', 'synthetic'],
+        'sources'     : ['enron', 'phishing (Nazario + Nigerian fraud; ham)', 'spam_email (relabelled benign)', 'synthetic (optional)'],
         'adversarial' : 'obfuscated copies of training attacks only (split before augmentation)',
     },
     'svm_performance' : {

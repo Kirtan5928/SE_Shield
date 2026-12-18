@@ -323,8 +323,31 @@ Layer 3 currently evaluates the following categories:
 
 ## Reproducing the results
 
-Place the four raw datasets in `data/raw/` (`enron.csv`, `phishing.csv`,
-`spam_email.csv`, `synthetic.csv`), then from the project root:
+### Data
+
+All training data comes from public datasets:
+
+| Source | Used as |
+| --- | --- |
+| Enron email corpus (`emails.csv`, Kaggle) | benign |
+| Nazario phishing corpus | **attack** |
+| Nigerian advance-fee fraud emails | **attack** |
+| CEAS 2008, Enron-Spam, Ling-Spam, SpamAssassin (Kaggle "Phishing Email Dataset") | ham → benign, spam → benign |
+
+Only phishing and fraud count as attacks. Spam is unwanted, but it is not social
+engineering, so it is labelled benign. The collection's merged `phishing_email.csv`
+is **not** used, because it counts spam as an attack. `data/raw/synthetic.csv`
+(hand-written examples) is optional.
+
+Download the files into one folder, then build `data/raw/`:
+
+```bash
+python src/00_build_raw_datasets.py --source path/to/Datasets
+```
+
+### Pipeline
+
+From the project root:
 
 ```bash
 python src/02_preprocess.py

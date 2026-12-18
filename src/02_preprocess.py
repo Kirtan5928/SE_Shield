@@ -27,10 +27,10 @@ def extract_enron_body(raw: str) -> str:
     return parts[1].strip() if len(parts) > 1 else raw.strip()
 
 # ═══════════════════════════════════════════════════════════════════════════════
-# STEP 1 — LOAD ALL 4 DATASETS
+# STEP 1 — LOAD DATASETS
 # ═══════════════════════════════════════════════════════════════════════════════
 print("=" * 60)
-print("STEP 1 — LOADING ALL 4 DATASETS")
+print("STEP 1 — LOADING DATASETS")
 print("=" * 60)
 
 # Enron — legitimate only
@@ -68,15 +68,20 @@ print(f"   Loaded : {len(spam):,} rows | original labels {spam['label'].value_co
 spam['label'] = 0
 print(f"   Relabelled all spam as benign (0) — spam is not social engineering")
 
-# Synthetic
-print("\n[4/4] Synthetic...")
-synth_raw = pd.read_csv(os.path.join(RAW_DIR, 'synthetic.csv'))
-synth = pd.DataFrame({
-    'text' : synth_raw['text'],
-    'label': synth_raw['label'].astype(int)
-})
-synth = synth.dropna(subset=['text']).reset_index(drop=True)
-print(f"   Loaded : {len(synth):,} rows | {synth['label'].value_counts().to_dict()}")
+# Synthetic (optional) — hand-written attack examples, if you have them
+print("\n[4/4] Synthetic (optional)...")
+synth_path = os.path.join(RAW_DIR, 'synthetic.csv')
+if os.path.exists(synth_path):
+    synth_raw = pd.read_csv(synth_path)
+    synth = pd.DataFrame({
+        'text' : synth_raw['text'],
+        'label': synth_raw['label'].astype(int)
+    })
+    synth = synth.dropna(subset=['text']).reset_index(drop=True)
+    print(f"   Loaded : {len(synth):,} rows | {synth['label'].value_counts().to_dict()}")
+else:
+    synth = pd.DataFrame(columns=['text', 'label'])
+    print("   Not found — continuing with public datasets only")
 
 # ═══════════════════════════════════════════════════════════════════════════════
 # STEP 2 — MERGE
@@ -85,7 +90,7 @@ print("\n" + "=" * 60)
 print("STEP 2 — MERGING")
 print("=" * 60)
 
-df = pd.concat([enron, phishing, spam, synth], ignore_index=True)
+df = pd.concat([d for d in (enron, phishing, spam, synth) if len(d)], ignore_index=True)
 df = df.dropna(subset=['text', 'label'])
 df['text']  = df['text'].astype(str)
 df['label'] = df['label'].astype(int)
