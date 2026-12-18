@@ -22,7 +22,9 @@ Thumbs.db
 # =========================
 models/
 data/
-results/
+# keep evaluation reports (small JSON) so results can be checked on GitHub
+results/*
+!results/*.json
 logs/
 graph.png
 new.txt
