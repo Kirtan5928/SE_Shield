@@ -99,11 +99,9 @@ def experiment_baseline(X_tr, y_tr, X_te, y_te) -> dict:
 
     model = LogisticRegression(
         C           = 1.0,
-        penalty     = 'l2',
         max_iter    = 1000,
         random_state= 42,
-        solver      = 'lbfgs',
-        n_jobs      = -1
+        solver      = 'lbfgs'
     )
 
     t0 = time.time()
@@ -138,11 +136,9 @@ def experiment_enron2(X_tr, y_tr, X_te, y_te) -> dict:
     print(f"  CV folds   : 5 (stratified)")
 
     base_lr = LogisticRegression(
-        penalty     = 'l2',
         max_iter    = 1000,
         random_state= 42,
-        solver      = 'lbfgs',
-        n_jobs      = -1
+        solver      = 'lbfgs'
     )
     cv   = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
     grid = GridSearchCV(
@@ -193,11 +189,9 @@ def experiment_enron3(X_tr, y_tr, X_te, y_te) -> dict:
     print(f"        imbalanced classes — directly optimises F1")
 
     base_lr = LogisticRegression(
-        penalty     = 'l2',
         max_iter    = 1000,
         random_state= 42,
-        solver      = 'lbfgs',
-        n_jobs      = -1
+        solver      = 'lbfgs'
     )
     cv   = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
     grid = GridSearchCV(
